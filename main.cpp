@@ -316,3 +316,45 @@ bool isRunwayClosed(int runwayId, int time, int* openAt) {
     return false;
 }
 
+cat >> main.cpp <<'EOF'
+
+// ============================================================
+// Display
+// ============================================================
+void showScenario() {
+    cout << "\nRunways: " << numRunways << "\n\n";
+    cout << left << setw(10) << "CALLSIGN" << setw(6) << "TYPE" << setw(8) << "CLASS"
+         << setw(10) << "REQ TIME" << setw(11) << "FUEL(min)" << "EMERGENCY\n";
+    for (int i = 0; i < flightCount; i++) {
+        Flight* f = flights + i;
+        cout << left << setw(10) << f->callsign
+             << setw(6) << (f->type == ARRIVAL ? "ARR" : "DEP")
+             << setw(8) << classNames[f->weightClass]
+             << "T+" << setw(8) << f->requestTime;
+        if (f->type == ARRIVAL) cout << setw(11) << f->fuelMinutes << (f->emergency ? "YES" : "No");
+        else cout << setw(11) << "-" << "No";
+        cout << "\n";
+    }
+    if (flightCount == 0) cout << "(no flights yet)\n";
+
+    cout << "\nWEATHER:";
+    if (eventCount == 0) cout << " Clear (no events)";
+    cout << "\n";
+    for (int i = 0; i < eventCount; i++) {
+        WeatherEvent* e = events + i;
+        cout << "  " << weatherNames[e->type] << " T+" << e->startTime << " to T+" << e->endTime;
+        if (e->type == RAIN || e->type == FOG) cout << " (+" << weatherGap[e->type] << " min added to every gap)";
+        else if (e->type == CROSSWIND) cout << " (runway R" << e->closedRunway + 1 << " closed)";
+        else cout << " (all runways closed)";
+        cout << "\n";
+    }
+
+    cout << "\nSeparation (minutes between operations on one runway)\n";
+    cout << left << setw(14) << "Second:" << setw(8) << "Light" << setw(8) << "Medium" << "Heavy\n";
+    for (int a = 0; a < 3; a++) {
+        cout << "First " << left << setw(8) << classNames[a];
+        for (int b = 0; b < 3; b++) cout << setw(8) << separation[a][b];
+        cout << "\n";
+    }
+}
+EOF
