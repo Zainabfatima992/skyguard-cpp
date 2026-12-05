@@ -78,3 +78,225 @@ int weatherGap[5] = { 0, 1, 2, 0, 0 };
 
 const char* classNames[3]   = { "Light", "Medium", "Heavy" };
 const char* weatherNames[5] = { "Clear", "Rain", "Fog", "Crosswind", "Storm" };
+// Input helpers
+int readInt(const char* prompt, int lo, int hi) {
+    int v;
+    while (true) {
+        cout << prompt;
+        if (cin >> v && v >= lo && v <= hi) return v;
+        if (cin.eof()) exit(0);
+        cin.clear();
+        cin.ignore(1000, '\n');
+        cout << "Invalid input. Enter a number from "
+             << lo << " to " << hi << ".\n";
+    }
+}
+
+// Scenario and weather setup
+void addFlight(const char* name, int type, int wc, int time,
+               int fuel, bool emerg) {
+    if (flightCount >= MAX_FLIGHTS) {
+        cout << "Flight list is full.\n";
+        return;
+    }
+
+    Flight* f = &flights[flightCount];
+
+    strncpy(f->callsign, name, 7);
+    f->callsign[7] = '\0';
+
+    f->type = type;
+    f->weightClass = wc;
+    f->requestTime = time;
+    f->fuelMinutes = fuel;
+    f->emergency = emerg;
+    f->boosted = false;
+    f->runway = -1;
+    f->scheduledTime = -1;
+    f->status = 0;
+
+    flightCount++;
+}
+
+void addWeather(int type, int start, int end, int runway) {
+    if (eventCount >= MAX_EVENTS) {
+        cout << "Weather list is full.\n";
+        return;
+    }
+
+    events[eventCount].type = type;
+    events[eventCount].startTime = start;
+    events[eventCount].endTime = end;
+    events[eventCount].closedRunway = runway;
+    eventCount++;
+}
+
+void loadSample() {
+    flightCount = 0;
+    eventCount = 0;
+    numRunways = 2;
+
+    addFlight("PK887", ARRIVAL, 1, 1, 6, true);
+    addFlight("QR904", ARRIVAL, 2, 1, 12, false);
+    addFlight("DP101", DEPARTURE, 1, 0, 0, false);
+    addFlight("DP202", DEPARTURE, 0, 1, 0, false);
+
+    addWeather(RAIN, 0, 10, 0);
+
+    cout << "Sample scenario loaded: 4 flights, 2 runways, rain T+0 to T+10.\n";
+}
+
+void addFlightManually() {
+    char name[40];
+
+    cout << "Callsign (no spaces, max 7 characters): ";
+    cin >> name;
+
+    int type =
+        readInt("Type (0 = arrival, 1 = departure): ", 0, 1);
+
+    int wc =
+        readInt("Weight class (0 = Light, 1 = Medium, 2 = Heavy): ", 0, 2);
+
+    int time =
+        readInt("Request time in minutes (ETA or ready time, 0-120): ",
+                0, 120);
+
+    int fuel = 0;
+    bool emerg = false;
+
+    if (type == ARRIVAL) {
+        fuel =
+            readInt("Fuel remaining in minutes (1-300): ", 1, 300);
+
+        emerg =
+            (readInt("Emergency? (0 = no, 1 = yes): ", 0, 1) == 1);
+    }
+
+    addFlight(name, type, wc, time, fuel, emerg);
+}
+void generateRandom() {
+    int seed = readInt("Seed number (same seed gives the same scenario): ", 1,
+                       100000);
+
+    int n = readInt("Number of flights (1-50): ", 1, MAX_FLIGHTS);
+
+    srand(seed);
+    flightCount = 0;
+
+    for (int i = 0; i < n; i++) {
+        char name[16];
+
+        snprintf(name, sizeof(name), "FL%03d", i + 1);
+
+        int type = rand() % 2;
+        int wc = rand() % 3;
+        int time = rand() % 30;
+        int fuel = 5 + rand() % 55;
+
+        bool emerg = (rand() % 15 == 0);
+
+        if (type == DEPARTURE) {
+            fuel = 0;
+            emerg = false;
+        }
+
+        addFlight(name, type, wc, time, fuel, emerg);
+    }
+}
+    cout << n << " random flights generated.\n";
+}
+
+void scenarioMenu() {
+    cout << "\n1. Load sample scenario\n"
+         << "2. Add a flight manually\n"
+         << "3. Generate random scenario\n"
+         << "4. Clear all flights\n";
+
+    int c = readInt("Choice: ", 1, 4);
+
+    switch (c) {
+        case 1:
+            loadSample();
+            break;
+
+        case 2:
+            addFlightManually();
+            break;
+
+        case 3:
+            generateRandom();
+            break;
+
+        case 4:
+            flightCount = 0;
+            cout << "Flights cleared.\n";
+            break;
+    }
+
+    numRunways = readInt("Number of runways (2 or 3): ", 2, 3);
+}
+void weatherMenu() {
+    cout << "\n1. Add a weather event\n"
+         << "2. Clear all weather\n"
+         << "3. Sample rain (T+0 to T+10)\n"
+         << "4. Random weather\n";
+
+    int c = readInt("Choice: ", 1, 4);
+
+    switch (c) {
+        case 1: {
+            int type =
+                readInt("Type (1 Rain, 2 Fog, 3 Crosswind, 4 Storm): ",
+                        1, 4);
+
+            int start =
+                readInt("Start time (0-120): ", 0, 120);
+
+            int end =
+                readInt("End time (after start, up to 150): ",
+                        start + 1, 150);
+
+            int rw = 0;
+
+            if (type == CROSSWIND)
+                rw = readInt("Closed runway number: ",
+                             1, numRunways) - 1;
+
+            addWeather(type, start, end, rw);
+            break;
+        }
+
+        case 2:
+            eventCount = 0;
+            cout << "Weather cleared.\n";
+            break;
+
+        case 3:
+            eventCount = 0;
+            addWeather(RAIN, 0, 10, 0);
+            break;
+
+        case 4: {
+            int seed = readInt("Seed number: ", 1, 100000);
+
+            srand(seed);
+            eventCount = 0;
+
+            for (int k = 0; k < 3; k++) {
+                int type = 1 + rand() % 4;
+
+                int start = rand() % 25;
+                                int len = 3 + rand() % 8;
+
+                addWeather(type,
+                           start,
+                           start + len,
+                           rand() % numRunways);
+            }
+
+            cout << "3 random weather events created.\n";
+            break;
+        }
+    }
+}
