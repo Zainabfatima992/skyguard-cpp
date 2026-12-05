@@ -176,34 +176,21 @@ void addFlightManually() {
     addFlight(name, type, wc, time, fuel, emerg);
 }
 void generateRandom() {
-    int seed = readInt("Seed number (same seed gives the same scenario): ", 1,
-                       100000);
-
+    int seed = readInt("Seed number (same seed gives the same scenario): ", 1, 100000);
     int n = readInt("Number of flights (1-50): ", 1, MAX_FLIGHTS);
-
     srand(seed);
     flightCount = 0;
-
     for (int i = 0; i < n; i++) {
         char name[16];
-
         snprintf(name, sizeof(name), "FL%03d", i + 1);
-
         int type = rand() % 2;
         int wc = rand() % 3;
         int time = rand() % 30;
         int fuel = 5 + rand() % 55;
-
         bool emerg = (rand() % 15 == 0);
-
-        if (type == DEPARTURE) {
-            fuel = 0;
-            emerg = false;
-        }
-
+        if (type == DEPARTURE) { fuel = 0; emerg = false; }
         addFlight(name, type, wc, time, fuel, emerg);
     }
-}
     cout << n << " random flights generated.\n";
 }
 
