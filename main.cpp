@@ -287,3 +287,32 @@ void weatherMenu() {
         }
     }
 }
+
+
+// ============================================================
+// Weather logic
+// ============================================================
+int getExtraGap(int time) {
+    int extra = 0;
+    for (int i = 0; i < eventCount; i++) {
+        WeatherEvent* e = events + i;
+        if (time >= e->startTime && time < e->endTime && weatherGap[e->type] > extra)
+            extra = weatherGap[e->type];
+    }
+    return extra;
+}
+
+// true if the runway is closed at 'time'; *openAt receives the time it reopens
+bool isRunwayClosed(int runwayId, int time, int* openAt) {
+    for (int i = 0; i < eventCount; i++) {
+        WeatherEvent* e = events + i;
+        bool inWindow = (time >= e->startTime && time < e->endTime);
+        bool affects = (e->type == STORM) || (e->type == CROSSWIND && e->closedRunway == runwayId);
+        if (inWindow && affects) {
+            *openAt = e->endTime;
+            return true;
+        }
+    }
+    return false;
+}
+
