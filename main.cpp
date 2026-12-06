@@ -505,3 +505,45 @@ int detectConflicts(bool useWeather) {
     }
     return count;
 }
+
+void computeResult(Result* res) {
+    Result zero = {};
+    *res = zero;
+    for (int i = 0; i < flightCount; i++) {
+        Flight* f = flights + i;
+        if (f->status == 2) { res->diversions++; continue; }
+        int delay = f->scheduledTime - f->requestTime;
+        res->totalDelay += delay;
+        res->scheduled++;
+        if (delay > res->longestWait) res->longestWait = delay;
+        if (f->type == ARRIVAL && delay > 0) res->holds++;
+        if (f->type == DEPARTURE && delay > 0) res->depDelayed++;
+        if (f->emergency || (f->type == ARRIVAL && f->fuelMinutes <= LOW_FUEL))
+            res->urgentDelay += delay;
+        res->opsPerRunway[f->runway]++;
+    }
+    res->avgDelay = res->scheduled > 0 ? (double)res->totalDelay / res->scheduled : 0.0;
+    for (int i = 0; i < eventCount; i++)
+        if (events[i].type == CROSSWIND || events[i].type == STORM)
+            res->closureMinutes += events[i].endTime - events[i].startTime;
+}
+
+void runStrategy(int strategy, bool useWeather, Result* res) {
+    for (int i = 0; i < flightCount; i++) flights[i].boosted = false;
+    while (true) {
+        scheduleAll(strategy, useWeather);
+        if (strategy != PRIORITY) break;
+        bool changed = false;               // aging rule for long-waiting departures
+        for (int i = 0; i < flightCount; i++) {
+            Flight* f = flights + i;
+            if (f->type == DEPARTURE && f->status == 1 && !f->boosted &&
+                f->scheduledTime - f->requestTime > MAX_DEP_WAIT) {
+                f->boosted = true;
+                changed = true;
+            }
+        }
+        if (!changed) break;
+    }
+    computeResult(res);
+}
+
