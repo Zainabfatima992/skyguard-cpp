@@ -462,7 +462,6 @@ void scheduleAll(int strategy, bool useWeather) {
         best->operations++;
     }
 }
-cat >> main.cpp <<'EOF'
 
 // ============================================================
 // Conflict check (independent re-check of the finished schedule)
@@ -506,4 +505,3 @@ int detectConflicts(bool useWeather) {
     }
     return count;
 }
-EOF
