@@ -547,3 +547,95 @@ void runStrategy(int strategy, bool useWeather, Result* res) {
     computeResult(res);
 }
 
+// ============================================================
+// Reports
+// ============================================================
+void printSchedule(const char* title) {
+    cout << "\n" << title << "\n";
+    cout << left << setw(7) << "ORDER" << setw(8) << "FLIGHT" << setw(6) << "TYPE"
+         << setw(5) << "RWY" << setw(7) << "TIME" << setw(7) << "DELAY" << "NOTE\n";
+    for (int i = 0; i < flightCount; i++) {
+        Flight* f = *(queueArr + i);
+        cout << left << setw(7) << i + 1 << setw(8) << f->callsign
+             << setw(6) << (f->type == ARRIVAL ? "ARR" : "DEP");
+        if (f->status == 1) {
+            cout << "R" << setw(4) << f->runway + 1
+                 << "T+" << setw(5) << f->scheduledTime
+                 << setw(7) << f->scheduledTime - f->requestTime;
+        } else {
+            cout << setw(5) << "-" << setw(7) << "-" << setw(7) << "-";
+        }
+        if (f->status == 2) cout << "DIVERT (fuel)";
+        else if (f->emergency) cout << "EMERGENCY";
+        else if (f->type == ARRIVAL && f->fuelMinutes <= LOW_FUEL) cout << "LOW FUEL";
+        else if (f->boosted) cout << "AGED";
+        cout << "\n";
+    }
+}
+
+void printSummary(Result* res, bool useWeather) {
+    cout << "\nConflict check:\n";
+    int c = detectConflicts(useWeather);
+    cout << "  " << c << " unsafe pairs found.\n";
+    cout << "Arrival holds: " << res->holds << "   Diversions: " << res->diversions
+         << "   Runway closures: " << res->closureMinutes << " min\n";
+    cout << "Total delay: " << res->totalDelay << " min   Average: " << fixed
+         << setprecision(2) << res->avgDelay << " min   Longest wait: " << res->longestWait << " min\n";
+    cout << "Runway use: ";
+    for (int r = 0; r < numRunways; r++) {
+        cout << "R" << r + 1 << " " << res->opsPerRunway[r] << " operations";
+        if (r < numRunways - 1) cout << " | ";
+    }
+    cout << "\n";
+}
+
+void logResult(const char* name, Result* res) {
+    ofstream log("skyguard_log.txt", ios::app);
+    if (!log.is_open()) return;
+    log << name << ": flights=" << flightCount << " runways=" << numRunways
+        << " totalDelay=" << res->totalDelay << " longest=" << res->longestWait
+        << " holds=" << res->holds << " diversions=" << res->diversions << "\n";
+}
+
+void runOne(int strategy) {
+    if (flightCount == 0) { cout << "Load a scenario first (option 1).\n"; return; }
+    Result res;
+    runStrategy(strategy, true, &res);
+    char title[80];
+    snprintf(title, sizeof(title), "%s SCHEDULE (%d runways)",
+             strategy == FCFS ? "FCFS" : "PRIORITY", numRunways);
+    printSchedule(title);
+    printSummary(&res, true);
+    logResult(strategy == FCFS ? "FCFS" : "PRIORITY", &res);
+}
+
+void compareStrategies() {
+    if (flightCount == 0) { cout << "Load a scenario first (option 1).\n"; return; }
+    Result a, b;
+    runStrategy(FCFS, true, &a);
+    runStrategy(PRIORITY, true, &b);
+    cout << "\n" << left << setw(38) << "" << setw(10) << "FCFS" << "PRIORITY\n";
+    cout << left << setw(38) << "Total delay (min)" << setw(10) << a.totalDelay << b.totalDelay << "\n";
+    cout << left << setw(38) << "Average delay (min)" << fixed << setprecision(2)
+         << setw(10) << a.avgDelay << b.avgDelay << "\n";
+    cout << left << setw(38) << "Longest wait (min)" << setw(10) << a.longestWait << b.longestWait << "\n";
+    cout << left << setw(38) << "Delay of emergency/low-fuel flights" << setw(10) << a.urgentDelay << b.urgentDelay << "\n";
+    cout << left << setw(38) << "Diversions" << setw(10) << a.diversions << b.diversions << "\n";
+    int diff = b.totalDelay - a.totalDelay;
+    cout << "\nResult: priority changes total delay by " << (diff >= 0 ? "+" : "") << diff
+         << " min and urgent-flight delay from " << a.urgentDelay << " to " << b.urgentDelay << " min.\n";
+    logResult("COMPARE-FCFS", &a);
+    logResult("COMPARE-PRIORITY", &b);
+}
+
+void compareWeather() {
+    if (flightCount == 0) { cout << "Load a scenario first (option 1).\n"; return; }
+    Result clear, wet;
+    runStrategy(PRIORITY, false, &clear);
+    runStrategy(PRIORITY, true, &wet);
+    cout << "\n" << left << setw(24) << "Priority strategy" << setw(8) << "CLEAR" << "WEATHER\n";
+    cout << left << setw(24) << "Total delay (min)" << setw(8) << clear.totalDelay << wet.totalDelay << "\n";
+    cout << left << setw(24) << "Diversions" << setw(8) << clear.diversions << wet.diversions << "\n";
+    int diff = wet.totalDelay - clear.totalDelay;
+    cout << "\nWeather impact: " << (diff >= 0 ? "+" : "") << diff << " minutes of total delay.\n";
+}
