@@ -462,3 +462,48 @@ void scheduleAll(int strategy, bool useWeather) {
         best->operations++;
     }
 }
+cat >> main.cpp <<'EOF'
+
+// ============================================================
+// Conflict check (independent re-check of the finished schedule)
+// ============================================================
+int detectConflicts(bool useWeather) {
+    int count = 0;
+    for (int r = 0; r < numRunways; r++) {
+        Flight* list[MAX_FLIGHTS];
+        int n = 0;
+        for (int i = 0; i < flightCount; i++)
+            if (flights[i].status == 1 && flights[i].runway == r) list[n++] = &flights[i];
+        for (int i = 1; i < n; i++) {            // sort by scheduled time
+            Flight* key = list[i];
+            int j = i - 1;
+            while (j >= 0 && list[j]->scheduledTime > key->scheduledTime) {
+                list[j + 1] = list[j];
+                j--;
+            }
+            list[j + 1] = key;
+        }
+        for (int i = 0; i < n; i++) {
+            int openAt;
+            if (useWeather && isRunwayClosed(r, list[i]->scheduledTime, &openAt)) {
+                cout << "  CONFLICT: " << list[i]->callsign << " uses R" << r + 1
+                     << " while it is closed.\n";
+                count++;
+            }
+            if (i > 0) {
+                Flight* a = list[i - 1];
+                Flight* b = list[i];
+                int need = separation[a->weightClass][b->weightClass];
+                if (useWeather) need += getExtraGap(a->scheduledTime);
+                if (b->scheduledTime - a->scheduledTime < need) {
+                    cout << "  CONFLICT: " << a->callsign << " and " << b->callsign << " on R"
+                         << r + 1 << " are " << b->scheduledTime - a->scheduledTime
+                         << " min apart (need " << need << ").\n";
+                    count++;
+                }
+            }
+        }
+    }
+    return count;
+}
+EOF
