@@ -316,7 +316,6 @@ bool isRunwayClosed(int runwayId, int time, int* openAt) {
     return false;
 }
 
-cat >> main.cpp <<'EOF'
 
 // ============================================================
 // Display
@@ -357,4 +356,109 @@ void showScenario() {
         cout << "\n";
     }
 }
-EOF
+
+// ============================================================
+// Scheduling logic
+// ============================================================
+int priorityClass(Flight* f) {
+    if (f->emergency) return 0;
+    if (f->type == ARRIVAL) return (f->fuelMinutes <= LOW_FUEL) ? 1 : 2;
+    return f->boosted ? 2 : 3;
+}
+
+// true if flight a must come before flight b
+bool comesBefore(Flight* a, Flight* b, int strategy) {
+    if (strategy == PRIORITY) {
+        int ca = priorityClass(a), cb = priorityClass(b);
+        if (ca != cb) return ca < cb;
+    }
+    return a->requestTime < b->requestTime;
+}
+
+void sortQueue(int strategy) {
+    // insertion sort on the array of pointers (stable)
+    for (int i = 1; i < flightCount; i++) {
+        Flight* key = *(queueArr + i);
+        int j = i - 1;
+        while (j >= 0 && comesBefore(key, *(queueArr + j), strategy)) {
+            *(queueArr + j + 1) = *(queueArr + j);
+            j--;
+        }
+        *(queueArr + j + 1) = key;
+    }
+}
+
+// Finds the earliest safe time for flight f on runway r. The flight may use a gap
+// BETWEEN flights already scheduled, as long as spacing is kept on both sides.
+int earliestSlot(Flight* f, Runway* r, bool useWeather, int* position) {
+    int n = r->operations;
+    for (int p = 0; p <= n; p++) {                  // try the gap before operation p
+        int slot = f->requestTime;
+        if (p > 0) {
+            Flight* prev = r->sched[p - 1];
+            int gap = separation[prev->weightClass][f->weightClass];
+            if (useWeather) gap += getExtraGap(prev->scheduledTime);
+            if (prev->scheduledTime + gap > slot) slot = prev->scheduledTime + gap;
+        }
+        if (useWeather) {
+            int openAt;
+            while (isRunwayClosed(r->id, slot, &openAt)) slot = openAt;
+        }
+        if (p == n) { *position = p; return slot; }   // after the last flight
+        Flight* next = r->sched[p];
+        int need = separation[f->weightClass][next->weightClass];
+        if (useWeather) need += getExtraGap(slot);
+        if (slot + need <= next->scheduledTime) { *position = p; return slot; }
+    }
+    *position = n;
+    return 0;                                        // not reached
+}
+
+Runway* pickRunway(Flight* f, bool useWeather, int* slotOut, int* posOut) {
+    Runway* best = &runways[0];
+    int bestPos;
+    int bestSlot = earliestSlot(f, best, useWeather, &bestPos);
+    for (int i = 1; i < numRunways; i++) {
+        int pos;
+        int s = earliestSlot(f, &runways[i], useWeather, &pos);
+        if (s < bestSlot) {
+            bestSlot = s;
+            bestPos = pos;
+            best = &runways[i];
+        }
+    }
+    *slotOut = bestSlot;
+    *posOut = bestPos;
+    return best;
+}
+
+void scheduleAll(int strategy, bool useWeather) {
+    for (int i = 0; i < flightCount; i++) {
+        flights[i].runway = -1;
+        flights[i].scheduledTime = -1;
+        flights[i].status = 0;
+        queueArr[i] = &flights[i];
+    }
+    for (int r = 0; r < numRunways; r++) {
+        runways[r].id = r;
+        runways[r].operations = 0;
+    }
+    sortQueue(strategy);
+
+    for (int i = 0; i < flightCount; i++) {
+        Flight* f = *(queueArr + i);
+        int slot, pos;
+        Runway* best = pickRunway(f, useWeather, &slot, &pos);
+        if (f->type == ARRIVAL && slot - f->requestTime > f->fuelMinutes) {
+            f->status = 2;               // would run out of fuel: divert
+            continue;
+        }
+        f->runway = best->id;
+        f->scheduledTime = slot;
+        f->status = 1;
+        for (int k = best->operations; k > pos; k--)   // make room, keep list sorted
+            best->sched[k] = best->sched[k - 1];
+        best->sched[pos] = f;
+        best->operations++;
+    }
+}
