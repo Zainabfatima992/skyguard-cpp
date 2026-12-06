@@ -639,3 +639,58 @@ void compareWeather() {
     int diff = wet.totalDelay - clear.totalDelay;
     cout << "\nWeather impact: " << (diff >= 0 ? "+" : "") << diff << " minutes of total delay.\n";
 }
+
+
+// ============================================================
+// File handling (bonus)
+// ============================================================
+void saveSession() {
+    char name[60];
+    cout << "File name to save (for example session1.txt): ";
+    cin >> name;
+    ofstream out(name);
+    if (!out.is_open()) { cout << "Could not open file for writing.\n"; return; }
+    out << "SKYGUARD 1\n" << numRunways << "\n" << flightCount << "\n";
+    for (int i = 0; i < flightCount; i++) {
+        Flight* f = flights + i;
+        out << f->callsign << " " << f->type << " " << f->weightClass << " " << f->requestTime
+            << " " << f->fuelMinutes << " " << (f->emergency ? 1 : 0) << "\n";
+    }
+    out << eventCount << "\n";
+    for (int i = 0; i < eventCount; i++)
+        out << events[i].type << " " << events[i].startTime << " " << events[i].endTime
+            << " " << events[i].closedRunway << "\n";
+    cout << "Session saved to " << name << ".\n";
+}
+
+void loadSession() {
+    char name[60];
+    cout << "File name to load: ";
+    cin >> name;
+    ifstream in(name);
+    if (!in.is_open()) { cout << "File not found.\n"; return; }
+    char header[20];
+    int version, nr, nf, ne;
+    if (!(in >> header >> version >> nr >> nf) || strcmp(header, "SKYGUARD") != 0 ||
+        nr < 2 || nr > MAX_RUNWAYS || nf < 0 || nf > MAX_FLIGHTS) {
+        cout << "This is not a valid SkyGuard file.\n";
+        return;
+    }
+    flightCount = 0;
+    eventCount = 0;
+    numRunways = nr;
+    for (int i = 0; i < nf; i++) {
+        char cs[20];
+        int type, wc, time, fuel, em;
+        if (!(in >> cs >> type >> wc >> time >> fuel >> em)) { cout << "File is damaged.\n"; return; }
+        addFlight(cs, type, wc, time, fuel, em == 1);
+    }
+    if (in >> ne) {
+        for (int i = 0; i < ne && i < MAX_EVENTS; i++) {
+            int t, s, e, rw;
+            if (in >> t >> s >> e >> rw) addWeather(t, s, e, rw);
+        }
+    }
+    cout << "Loaded " << flightCount << " flights and " << eventCount << " weather events.\n";
+}
+
