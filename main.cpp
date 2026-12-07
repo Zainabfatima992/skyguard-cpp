@@ -693,4 +693,38 @@ void loadSession() {
     }
     cout << "Loaded " << flightCount << " flights and " << eventCount << " weather events.\n";
 }
-
+// ============================================================
+// Main menu
+// ============================================================
+int main() {
+    int choice;
+    do {
+        cout << "\n==========================================\n"
+             << "   SKYGUARD - Priority-Based ATC Simulator\n"
+             << "==========================================\n"
+             << " 1. Load or generate flight scenario\n"
+             << " 2. Set weather events\n"
+             << " 3. Show scenario and weather\n"
+             << " 4. Run first-come-first-served (FCFS)\n"
+             << " 5. Run priority strategy\n"
+             << " 6. Compare FCFS and priority\n"
+             << " 7. Compare with and without weather\n"
+             << " 8. Save session to file\n"
+             << " 9. Load session from file\n"
+             << " 0. Exit\n";
+        choice = readInt("Enter choice: ", 0, 9);
+        switch (choice) {
+            case 1: scenarioMenu(); break;
+            case 2: weatherMenu(); break;
+            case 3: showScenario(); break;
+            case 4: runOne(FCFS); break;
+            case 5: runOne(PRIORITY); break;
+            case 6: compareStrategies(); break;
+            case 7: compareWeather(); break;
+            case 8: saveSession(); break;
+            case 9: loadSession(); break;
+            case 0: cout << "Goodbye.\n"; break;
+        }
+    } while (choice != 0);
+    return 0;
+}
