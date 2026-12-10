@@ -5,7 +5,7 @@ Course: Computer Programming (1st Semester UG)
 ## Group members
 | Name | Registration no. | GitHub username |
 | --- | --- | --- |
-| Zainab Fatima (leader) | 09-131262-092 | Zainabfatima992 |
+| Zainab Fatima  | 09-131262-092 | Zainabfatima992 |
 | Saffa Sikandar | 09-131262-102 | sikandarsaffa-a11y |
 
 ## What it does
